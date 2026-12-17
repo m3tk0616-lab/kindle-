@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SIM電波ウィジェット</string>
+    <string name="widget_desc">SIM1/SIM2 のキャリア・回線種別・電波強度・通信速度を5秒ごとに表示</string>
+</resources>
