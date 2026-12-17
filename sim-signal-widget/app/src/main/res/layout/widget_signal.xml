@@ -78,7 +78,7 @@
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
-        <View
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginVertical="4dp"
