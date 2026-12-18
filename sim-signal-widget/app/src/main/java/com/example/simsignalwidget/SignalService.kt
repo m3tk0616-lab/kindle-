@@ -82,7 +82,18 @@ class SignalService : Service() {
         createChannel()
         val notif = buildNotification()
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            // Wi-Fi 名の取得には位置情報が必要。許可済みなら location タイプも付ける
+            val withLocation = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            try {
+                if (WifiReader.hasLocation(this)) {
+                    startForeground(NOTIF_ID, notif, withLocation)
+                } else {
+                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                }
+            } catch (e: Exception) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            }
         } else {
             startForeground(NOTIF_ID, notif)
         }
@@ -116,9 +127,10 @@ class SignalService : Service() {
         try {
             syncDisplayCallbacks()
             val sims = SimReader.read(this)
-            val (rx, tx) = measureSpeed()
+            val sp = measureSpeed()
+            val wifi = WifiReader.read(this, WifiPrefs.get(this))
             val status = if (sims.isEmpty()) "電話の権限を許可してください" else WidgetRenderer.nowLabel()
-            WidgetRenderer.render(this, sims, rx, tx, status)
+            WidgetRenderer.render(this, sims, sp.mobileRx, sp.mobileTx, status, wifi, sp.wifiRx, sp.wifiTx)
         } catch (e: Exception) {
             WidgetRenderer.render(this, null, null, null, "取得エラー: ${e.javaClass.simpleName}")
         }
@@ -128,26 +140,40 @@ class SignalService : Service() {
         }
     }
 
+    private data class Speeds(val mobileRx: Long?, val mobileTx: Long?, val wifiRx: Long?, val wifiTx: Long?)
+
+    private var lastTotalRx = -1L
+    private var lastTotalTx = -1L
+
     /**
-     * モバイル通信全体の実測スループット (bit/s)。
-     * Android の仕様上、データ通信はデータ用 SIM でしか行われないため、その SIM の速度として表示する。
+     * 実測スループット (bit/s)。
+     * モバイル: データ用 SIM の通信量（データ通信は1枚でしか行われない）。
+     * Wi-Fi: 端末全体の通信量 − モバイル通信量 で算出。
      */
-    private fun measureSpeed(): Pair<Long?, Long?> {
+    private fun measureSpeed(): Speeds {
         val rx = TrafficStats.getMobileRxBytes()
         val tx = TrafficStats.getMobileTxBytes()
+        val trx = TrafficStats.getTotalRxBytes()
+        val ttx = TrafficStats.getTotalTxBytes()
         val now = SystemClock.elapsedRealtime()
-        if (rx == TrafficStats.UNSUPPORTED.toLong() || tx == TrafficStats.UNSUPPORTED.toLong()) {
-            return null to null
+        val unsupported = TrafficStats.UNSUPPORTED.toLong()
+        if (rx == unsupported || tx == unsupported || trx == unsupported || ttx == unsupported) {
+            return Speeds(null, null, null, null)
         }
         val result = if (lastRx >= 0 && now > lastTime) {
             val sec = (now - lastTime) / 1000.0
-            val rxBps = ((rx - lastRx).coerceAtLeast(0) * 8 / sec).toLong()
-            val txBps = ((tx - lastTx).coerceAtLeast(0) * 8 / sec).toLong()
-            rxBps to txBps
+            fun bps(cur: Long, prev: Long) = ((cur - prev).coerceAtLeast(0) * 8 / sec).toLong()
+            val mRx = bps(rx, lastRx)
+            val mTx = bps(tx, lastTx)
+            Speeds(
+                mRx, mTx,
+                (bps(trx, lastTotalRx) - mRx).coerceAtLeast(0),
+                (bps(ttx, lastTotalTx) - mTx).coerceAtLeast(0),
+            )
         } else {
-            null to null
+            Speeds(null, null, null, null)
         }
-        lastRx = rx; lastTx = tx; lastTime = now
+        lastRx = rx; lastTx = tx; lastTotalRx = trx; lastTotalTx = ttx; lastTime = now
         return result
     }
 

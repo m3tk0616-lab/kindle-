@@ -26,7 +26,16 @@ object WidgetRenderer {
      * @param rxBps 受信速度 (bit/s) 、null = 計測不可
      * @param txBps 送信速度 (bit/s) 、null = 計測不可
      */
-    fun render(context: Context, sims: List<SimInfo>?, rxBps: Long?, txBps: Long?, status: String) {
+    fun render(
+        context: Context,
+        sims: List<SimInfo>?,
+        rxBps: Long?,
+        txBps: Long?,
+        status: String,
+        wifi: List<WifiStatus>? = null,
+        wifiRx: Long? = null,
+        wifiTx: Long? = null,
+    ) {
         val mgr = AppWidgetManager.getInstance(context)
         val widgetIds = mgr.getAppWidgetIds(ComponentName(context, SignalWidgetProvider::class.java))
         if (widgetIds.isEmpty()) return
@@ -82,6 +91,7 @@ object WidgetRenderer {
                 if (sim.isDataSim) "↓${fmt(rxBps)} ↑${fmt(txBps)}" else "待機中",
             )
         }
+        renderWifi(v, wifi, wifiRx, wifiTx)
         v.setTextViewText(R.id.status, status)
 
         val tap = PendingIntent.getActivity(
@@ -99,6 +109,42 @@ object WidgetRenderer {
         v.setOnClickPendingIntent(R.id.btnSwitch, switch)
 
         mgr.updateAppWidget(widgetIds, v)
+    }
+
+    private val wifiRows = listOf(
+        intArrayOf(R.id.wifiRow1, R.id.wifiName1, R.id.wifiBars1, R.id.wifiDetail1, R.id.wifiSpeed1),
+        intArrayOf(R.id.wifiRow2, R.id.wifiName2, R.id.wifiBars2, R.id.wifiDetail2, R.id.wifiSpeed2),
+    )
+
+    private fun renderWifi(v: RemoteViews, wifi: List<WifiStatus>?, rx: Long?, tx: Long?) {
+        for (i in 0..1) {
+            val (row, name, bars, detail, speed) = wifiRows[i].toList()
+            val w = wifi?.getOrNull(i)
+            if (w == null) {
+                v.setViewVisibility(row, if (i == 0) android.view.View.VISIBLE else android.view.View.GONE)
+                if (i == 0) {
+                    v.setTextViewText(name, "Wi-Fi —")
+                    v.setTextViewText(bars, "")
+                    v.setTextViewText(detail, "")
+                    v.setTextViewText(speed, "")
+                }
+                continue
+            }
+            v.setViewVisibility(row, android.view.View.VISIBLE)
+            v.setInt(row, "setBackgroundResource", if (w.connected) R.drawable.row_wifi_connected else 0)
+            v.setTextViewText(name, (if (w.connected) "▶" else "") + w.label)
+            v.setTextViewText(bars, if (w.found) "▮".repeat(w.level) + "▯".repeat(4 - w.level) else "▯▯▯▯")
+            v.setTextColor(bars, if (w.found) levelColor(w.level) else 0xFF606060.toInt())
+            v.setTextViewText(detail, listOfNotNull(
+                w.rssi?.let { "$it dBm" }, w.band, w.standard,
+                w.linkMbps?.let { "リンク${it}Mbps" },
+            ).joinToString(" "))
+            v.setTextViewText(speed, when {
+                w.connected -> "↓${fmt(rx)} ↑${fmt(tx)}"
+                w.found -> "未接続"
+                else -> ""
+            })
+        }
     }
 
     fun nowLabel(): String = SimpleDateFormat("HH:mm:ss", Locale.JAPAN).format(Date()) + " 更新"
