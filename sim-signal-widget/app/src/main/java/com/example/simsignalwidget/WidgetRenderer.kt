@@ -108,6 +108,16 @@ object WidgetRenderer {
         )
         v.setOnClickPendingIntent(R.id.btnSwitch, switch)
 
+        // Wi-Fi 切替: ボタンと Wi-Fi の各行どちらからでも Wi-Fi 選択パネルを開く
+        val wifiPanel = PendingIntent.getActivity(
+            context, 2,
+            Intent(context, SwitchWifiActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        v.setOnClickPendingIntent(R.id.btnWifi, wifiPanel)
+        v.setOnClickPendingIntent(R.id.wifiRow1, wifiPanel)
+        v.setOnClickPendingIntent(R.id.wifiRow2, wifiPanel)
+
         mgr.updateAppWidget(widgetIds, v)
     }
 
