@@ -8,7 +8,7 @@ on:
       - ".github/workflows/sim-signal-widget.yml"
 
 permissions:
-  contents: read
+  contents: write   # 固定のダウンロードリンク (Release) を更新するため
 
 jobs:
   build:
@@ -29,3 +29,14 @@ jobs:
           name: sim-signal-widget-apk
           path: sim-signal-widget/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+      - name: Publish to fixed download link (GitHub Release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk SimSignalWidget.apk
+          gh release delete sim-widget-latest --yes --cleanup-tag || true
+          gh release create sim-widget-latest SimSignalWidget.apk \
+            --target "$GITHUB_SHA" \
+            --title "SIM電波ウィジェット（最新版）" \
+            --notes "スマホでこのページの SimSignalWidget.apk をタップするとダウンロードできます。" \
+            --prerelease
