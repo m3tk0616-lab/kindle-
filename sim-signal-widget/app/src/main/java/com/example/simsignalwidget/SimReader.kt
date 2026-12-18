@@ -13,6 +13,7 @@ import android.telephony.TelephonyManager
 data class SimInfo(
     val slot: Int,              // 0 = SIM1, 1 = SIM2
     val subId: Int,
+    val name: String,           // SIM の表示名（例: Rakuten / povo）
     val carrier: String,
     val type: String,
     val level: Int,             // 0..4
@@ -49,7 +50,9 @@ object SimReader {
             val tm = baseTm.createForSubscriptionId(sub.subscriptionId)
 
             val operator = tm.networkOperatorName.orEmpty().trim()
-            val carrier = operator.ifEmpty { sub.carrierName?.toString().orEmpty() }.ifEmpty { "不明" }
+            val simName = sub.displayName?.toString().orEmpty().trim()
+                .ifEmpty { sub.carrierName?.toString().orEmpty().trim() }
+            val carrier = operator.ifEmpty { simName }.ifEmpty { "不明" }
 
             val rawType = try {
                 tm.dataNetworkType.takeIf { it != TelephonyManager.NETWORK_TYPE_UNKNOWN }
@@ -66,12 +69,25 @@ object SimReader {
             SimInfo(
                 slot = sub.simSlotIndex,
                 subId = sub.subscriptionId,
+                name = simName.ifEmpty { carrier },
                 carrier = if (type == "圏外") "圏外" else carrier,
                 type = type,
                 level = if (type == "圏外") 0 else level,
                 dbm = dbm,
                 isDataSim = sub.subscriptionId == dataSubId,
             )
+        }
+    }
+
+    /** 楽天 / povo / その他 の判定（表示色の切り替え用） */
+    enum class Brand { RAKUTEN, POVO, OTHER }
+
+    fun brandOf(sim: SimInfo): Brand {
+        val t = (sim.name + " " + sim.carrier).lowercase()
+        return when {
+            "rakuten" in t || "楽天" in t -> Brand.RAKUTEN
+            "povo" in t || "kddi" in t || Regex("\\bau\\b").containsMatchIn(t) -> Brand.POVO
+            else -> Brand.OTHER
         }
     }
 

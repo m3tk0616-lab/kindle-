@@ -17,6 +17,8 @@ object WidgetRenderer {
         Row(R.id.slot2, R.id.carrier2, R.id.type2, R.id.bars2, R.id.dbm2, R.id.speed2),
     )
 
+    private val rowIds = listOf(R.id.row1, R.id.row2)
+
     private data class Row(val slot: Int, val carrier: Int, val type: Int, val bars: Int, val dbm: Int, val speed: Int)
 
     /**
@@ -31,10 +33,30 @@ object WidgetRenderer {
 
         val v = RemoteViews(context.packageName, R.layout.widget_signal)
 
+        // ── 上部: いまデータ通信に使っている SIM を大きく表示 ──
+        val dataSim = sims?.firstOrNull { it.isDataSim }
+        if (dataSim != null) {
+            v.setTextViewText(R.id.dataHeader, "データ通信: ${dataSim.name}（SIM${dataSim.slot + 1}）")
+            v.setInt(R.id.dataHeader, "setBackgroundResource", when (SimReader.brandOf(dataSim)) {
+                SimReader.Brand.RAKUTEN -> R.drawable.header_rakuten
+                SimReader.Brand.POVO -> R.drawable.header_povo
+                SimReader.Brand.OTHER -> R.drawable.header_other
+            })
+        } else {
+            v.setTextViewText(R.id.dataHeader, if (sims == null) "データ通信: —" else "データ通信: オフ")
+            v.setInt(R.id.dataHeader, "setBackgroundResource", R.drawable.header_bg)
+        }
+
         for (slot in 0..1) {
             val r = ids[slot]
             v.setTextViewText(r.slot, "SIM${slot + 1}")
             val sim = sims?.firstOrNull { it.slot == slot }
+            v.setInt(rowIds[slot], "setBackgroundResource",
+                if (sim?.isDataSim == true) when (SimReader.brandOf(sim)) {
+                    SimReader.Brand.RAKUTEN -> R.drawable.row_data_rakuten
+                    SimReader.Brand.POVO -> R.drawable.row_data_povo
+                    SimReader.Brand.OTHER -> R.drawable.row_data_other
+                } else 0)
             if (sim == null) {
                 v.setTextViewText(r.carrier, if (sims == null) "—" else "SIMなし")
                 v.setTextViewText(r.type, "")
@@ -44,7 +66,13 @@ object WidgetRenderer {
                 v.setTextViewText(r.speed, "")
                 continue
             }
-            v.setTextViewText(r.carrier, sim.carrier + if (sim.isDataSim) "  [データ]" else "")
+            v.setTextViewText(r.slot, if (sim.isDataSim) "▶SIM${slot + 1}" else "SIM${slot + 1}")
+            val label = if (sim.carrier == "圏外" || sim.carrier.equals(sim.name, ignoreCase = true)) {
+                if (sim.carrier == "圏外") "${sim.name}（圏外）" else sim.name
+            } else {
+                "${sim.name}（${sim.carrier}）"
+            }
+            v.setTextViewText(r.carrier, label)
             v.setTextViewText(r.type, sim.type)
             v.setTextViewText(r.bars, "▮".repeat(sim.level) + "▯".repeat(4 - sim.level))
             v.setTextColor(r.bars, levelColor(sim.level))
@@ -62,6 +90,13 @@ object WidgetRenderer {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         v.setOnClickPendingIntent(R.id.root, tap)
+
+        val switch = PendingIntent.getActivity(
+            context, 1,
+            Intent(context, SwitchDataSimActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        v.setOnClickPendingIntent(R.id.btnSwitch, switch)
 
         mgr.updateAppWidget(widgetIds, v)
     }
