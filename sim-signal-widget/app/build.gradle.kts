@@ -15,7 +15,22 @@ android {
         versionName = "1.3"
     }
 
+    // 署名鍵は GitHub Secrets から CI が一時ファイルに書き出す（リポジトリには置かない）。
+    // 鍵が無い環境では通常のデバッグ鍵で署名される。
+    val ksPath = System.getenv("SIGNING_KEYSTORE")
+    val shared = if (ksPath != null && file(ksPath).exists()) {
+        signingConfigs.create("shared") {
+            storeFile = file(ksPath)
+            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+            keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+        }
+    } else null
+
     buildTypes {
+        debug {
+            if (shared != null) signingConfig = shared
+        }
         release {
             isMinifyEnabled = false
         }

@@ -22,7 +22,22 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Prepare signing key (from GitHub Secrets, if set)
+        env:
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sign.jks"
+            echo "SIGNING_KEYSTORE=$RUNNER_TEMP/sign.jks" >> "$GITHUB_ENV"
+            echo "署名鍵: Secrets の鍵を使用"
+          else
+            echo "署名鍵: 未設定（毎回変わるデバッグ鍵）"
+          fi
       - name: Build debug APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
