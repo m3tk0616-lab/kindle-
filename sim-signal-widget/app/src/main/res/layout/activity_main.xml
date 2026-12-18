@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/app_name"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+    <TextView
+        android:id="@+id/info"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textSize="14sp" />
+    <Button
+        android:id="@+id/btnStart"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="更新を開始（5秒ごと）" />
+    <Button
+        android:id="@+id/btnStop"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="更新を停止" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:text="Wi-Fi 表示（名前の頭文字で指定・最大2つ）"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+    <EditText
+        android:id="@+id/wifiPrefix1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="1つ目（例: 名前の最初の数文字）"
+        android:inputType="text"
+        android:maxLines="1" />
+    <EditText
+        android:id="@+id/wifiPrefix2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="2つ目"
+        android:inputType="text"
+        android:maxLines="1" />
+    <Button
+        android:id="@+id/btnWifiSave"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Wi-Fi 設定を保存（位置情報の許可を求めます）" />
+</LinearLayout>
+</ScrollView>

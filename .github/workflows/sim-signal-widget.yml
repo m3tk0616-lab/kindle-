@@ -1,0 +1,57 @@
+name: Build SIM Signal Widget APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "sim-signal-widget/**"
+      - ".github/workflows/sim-signal-widget.yml"
+
+permissions:
+  contents: write   # 固定のダウンロードリンク (Release) を更新するため
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sim-signal-widget
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Prepare signing key (from GitHub Secrets, if set)
+        env:
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/sign.jks"
+            echo "SIGNING_KEYSTORE=$RUNNER_TEMP/sign.jks" >> "$GITHUB_ENV"
+            echo "署名鍵: Secrets の鍵を使用"
+          else
+            echo "署名鍵: 未設定（毎回変わるデバッグ鍵）"
+          fi
+      - name: Build debug APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sim-signal-widget-apk
+          path: sim-signal-widget/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+      - name: Publish to fixed download link (GitHub Release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk SimSignalWidget.apk
+          gh release delete sim-widget-latest --yes --cleanup-tag || true
+          gh release create sim-widget-latest SimSignalWidget.apk \
+            --target "$GITHUB_SHA" \
+            --title "SIM電波ウィジェット（最新版）" \
+            --notes "スマホでこのページの SimSignalWidget.apk をタップするとダウンロードできます。" \
+            --prerelease
